@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fitness Dashboard</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0c12;
+      --surface: #111318;
+      --surface2: #181b22;
+      --border: rgba(255,255,255,0.07);
+      --border2: rgba(255,255,255,0.12);
+      --text: #f0f0f0;
+      --muted: #6b7280;
+      --subtle: #9ca3af;
+      --purple: #6366f1;
+      --cyan: #22d3ee;
+      --green: #4ade80;
+      --amber: #f59e0b;
+      --violet: #a78bfa;
+      --red: #f87171;
+      --font-mono: 'Space Mono', monospace;
+      --font-body: 'DM Sans', sans-serif;
+      --radius: 14px;
+      --radius-sm: 8px;
+    }
+
+    html { background: var(--bg); color: var(--text); font-family: var(--font-body); font-size: 16px; }
+
+    body {
+      min-height: 100vh;
+      background: var(--bg);
+      background-image:
+        radial-gradient(ellipse 60% 40% at 10% 0%, rgba(99,102,241,0.08) 0%, transparent 60%),
+        radial-gradient(ellipse 40% 30% at 90% 100%, rgba(34,211,238,0.05) 0%, transparent 50%);
+      padding: 28px 20px;
+    }
+
+    /* ---- LAYOUT ---- */
+    .app { max-width: 1080px; margin: 0 auto; }
+
+    /* ---- HEADER ---- */
+    header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      margin-bottom: 28px;
+      padding-bottom: 20px;
+      border-bottom: 0.5px solid var(--border);
+    }
+    .header-left {}
+    .header-title {
+      font-family: var(--font-mono);
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      color: var(--text);
+    }
+    .header-title span { color: var(--purple); }
+    .header-sub { font-size: 13px; color: var(--muted); margin-top: 4px; }
+
+    .header-right { display: flex; align-items: center; gap: 10px; }
+    .badge-live {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 11px; font-family: var(--font-mono);
+      background: rgba(74,222,128,0.08);
+      color: var(--green);
+      border: 0.5px solid rgba(74,222,128,0.25);
+      border-radius: 20px;
+      padding: 5px 12px;
+    }
+    .badge-live::before {
+      content: '';
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--green);
+      animation: pulse 1.8s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+    .date-badge {
+      font-size: 11px; font-family: var(--font-mono);
+      color: var(--muted);
+      background: var(--surface);
+      border: 0.5px solid var(--border);
+      border-radius: 20px;
+      padding: 5px 12px;
+    }
+
+    /* ---- METRIC CARDS ---- */
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 700px) {
+      .metrics { grid-template-columns: repeat(2, 1fr); }
+    }
+    .metric {
+      background: var(--surface);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.2s;
+    }
+    .metric:hover { border-color: var(--border2); }
+    .metric::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      border-radius: var(--radius) var(--radius) 0 0;
+    }
+    .metric.purple::before { background: var(--purple); }
+    .metric.cyan::before   { background: var(--cyan); }
+    .metric.violet::before { background: var(--violet); }
+    .metric.green::before  { background: var(--green); }
+
+    .metric-icon { font-size: 18px; margin-bottom: 10px; }
+    .metric-label { font-size: 10px; font-family: var(--font-mono); color: var(--muted); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 6px; }
+    .metric-value { font-family: var(--font-mono); font-size: 26px; font-weight: 700; color: var(--text); line-height: 1; }
+    .metric-unit { font-size: 13px; font-weight: 400; color: var(--muted); margin-left: 2px; }
+    .metric-delta { margin-top: 8px; font-size: 11px; font-family: var(--font-mono); }
+    .metric-delta.up { color: var(--green); }
+    .metric-delta.down { color: var(--red); }
+
+    /* ---- MAIN GRID ---- */
+    .grid-main {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+    .grid-bottom {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    @media (max-width: 760px) {
+      .grid-main, .grid-bottom { grid-template-columns: 1fr; }
+    }
+
+    /* ---- CARD ---- */
+    .card {
+      background: var(--surface);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      transition: border-color 0.2s;
+    }
+    .card:hover { border-color: var(--border2); }
+    .card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .card-title { font-size: 12px; font-family: var(--font-mono); color: var(--muted); letter-spacing: 0.5px; text-transform: uppercase; }
+    .card-tag { font-size: 10px; font-family: var(--font-mono); padding: 3px 8px; border-radius: 20px; border: 0.5px solid var(--border2); color: var(--subtle); }
+
+    /* ---- CHARTS ---- */
+    .chart-wrap { position: relative; width: 100%; }
+
+    .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 10px; }
+    .legend-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); font-family: var(--font-mono); }
+    .lbox { width: 9px; height: 9px; border-radius: 2px; }
+    .ldash { width: 14px; height: 2px; border-top: 2px dashed; }
+
+    /* ---- PROGRESS BARS ---- */
+    .progress-list { display: flex; flex-direction: column; gap: 12px; }
+    .prog-row {}
+    .prog-meta { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 5px; }
+    .prog-name { font-size: 12px; color: var(--subtle); }
+    .prog-nums { font-size: 11px; font-family: var(--font-mono); color: var(--text); }
+    .prog-track { background: var(--surface2); border-radius: 4px; height: 6px; overflow: hidden; }
+    .prog-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 1s cubic-bezier(0.4,0,0.2,1);
+    }
+
+    /* ---- ACTIVITY LIST ---- */
+    .activity-list { display: flex; flex-direction: column; gap: 0; }
+    .act-item {
+      display: flex; align-items: center; gap: 12px;
+      padding: 11px 0;
+      border-bottom: 0.5px solid var(--border);
+    }
+    .act-item:last-child { border-bottom: none; }
+    .act-icon {
+      width: 36px; height: 36px;
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+    .act-info { flex: 1; }
+    .act-name { font-size: 13px; color: var(--text); font-weight: 500; }
+    .act-meta { font-size: 11px; color: var(--muted); margin-top: 1px; font-family: var(--font-mono); }
+    .act-kcal { font-size: 12px; font-family: var(--font-mono); font-weight: 700; }
+
+    /* ---- DONUT CENTER ---- */
+    .donut-wrap { position: relative; display: flex; align-items: center; justify-content: center; }
+    .donut-center {
+      position: absolute;
+      text-align: center;
+      pointer-events: none;
+    }
+    .donut-val { font-family: var(--font-mono); font-size: 20px; font-weight: 700; color: var(--text); }
+    .donut-sub { font-size: 10px; color: var(--muted); font-family: var(--font-mono); }
+
+    /* ---- FOOTER ---- */
+    footer {
+      margin-top: 28px;
+      padding-top: 16px;
+      border-top: 0.5px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .footer-note { font-size: 11px; color: var(--muted); font-family: var(--font-mono); }
+    .footer-links { display: flex; gap: 16px; }
+    .footer-links a { font-size: 11px; color: var(--muted); text-decoration: none; font-family: var(--font-mono); transition: color 0.2s; }
+    .footer-links a:hover { color: var(--purple); }
+  </style>
+</head>
+<body>
+  <div class="app">
+
+    <!-- HEADER -->
+    <header>
+      <div class="header-left">
+        <div class="header-title">FIT<span>_</span>DASHBOARD</div>
+        <div class="header-sub">Monitoramento de saúde e fitness — Maio 2026</div>
+      </div>
+      <div class="header-right">
+        <div class="badge-live">AO VIVO</div>
+        <div class="date-badge">03 / 05 / 2026</div>
+      </div>
+    </header>
+
+    <!-- METRIC CARDS -->
+    <div class="metrics">
+      <div class="metric purple">
+        <div class="metric-icon">&#128652;</div>
+        <div class="metric-label">Passos hoje</div>
+        <div class="metric-value">9.247<span class="metric-unit">pts</span></div>
+        <div class="metric-delta up">&#9650; +12% vs ontem</div>
+      </div>
+      <div class="metric cyan">
+        <div class="metric-icon">&#128293;</div>
+        <div class="metric-label">Calorias</div>
+        <div class="metric-value">2.183<span class="metric-unit">kcal</span></div>
+        <div class="metric-delta up">&#9650; +5% vs meta</div>
+      </div>
+      <div class="metric violet">
+        <div class="metric-icon">&#128164;</div>
+        <div class="metric-label">Sono</div>
+        <div class="metric-value">7,4<span class="metric-unit">h</span></div>
+        <div class="metric-delta down">&#9660; &#8722;0,4h vs ideal</div>
+      </div>
+      <div class="metric green">
+        <div class="metric-icon">&#9829;</div>
+        <div class="metric-label">Freq. cardíaca</div>
+        <div class="metric-value">68<span class="metric-unit">bpm</span></div>
+        <div class="metric-delta up">&#9650; Zona ótima</div>
+      </div>
+    </div>
+
+    <!-- MAIN GRID -->
+    <div class="grid-main">
+
+      <!-- STEPS CHART -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Passos diários</div>
+          <div class="card-tag">últimos 7 dias</div>
+        </div>
+        <div class="legend">
+          <div class="legend-item"><div class="lbox" style="background:#6366f1;"></div>Passos</div>
+          <div class="legend-item"><div class="lbox" style="background:#4ade80;"></div>Meta atingida</div>
+          <div class="legend-item"><div class="ldash" style="border-color:#6366f1;"></div>Meta (10k)</div>
+        </div>
+        <div class="chart-wrap" style="height: 200px;">
+          <canvas id="stepsChart" role="img" aria-label="Gráfico de barras dos passos diários dos últimos 7 dias">Dom 7200, Seg 8900, Ter 10200, Qua 6800, Qui 9100, Sex 11400, Sáb 9247 passos.</canvas>
+        </div>
+      </div>
+
+      <!-- DONUT CHART -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Tipos de treino</div>
+          <div class="card-tag">semana</div>
+        </div>
+        <div class="donut-wrap" style="height: 160px;">
+          <canvas id="donutChart" role="img" aria-label="Distribuição de treinos: Corrida 38%, Musculação 27%, Ciclismo 20%, Yoga 15%">Corrida 38%, Musculação 27%, Ciclismo 20%, Yoga 15%.</canvas>
+          <div class="donut-center">
+            <div class="donut-val">4</div>
+            <div class="donut-sub">treinos</div>
+          </div>
+        </div>
+        <div class="legend" style="margin-top: 14px; justify-content: center;">
+          <div class="legend-item"><div class="lbox" style="background:#6366f1;"></div>Corrida 38%</div>
+          <div class="legend-item"><div class="lbox" style="background:#22d3ee;"></div>Musculação 27%</div>
+          <div class="legend-item"><div class="lbox" style="background:#f59e0b;"></div>Ciclismo 20%</div>
+          <div class="legend-item"><div class="lbox" style="background:#4ade80;"></div>Yoga 15%</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BOTTOM GRID -->
+    <div class="grid-bottom">
+
+      <!-- GOALS / PROGRESS -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Metas da semana</div>
+          <div class="card-tag">maio 2026</div>
+        </div>
+        <div class="progress-list">
+          <div class="prog-row">
+            <div class="prog-meta">
+              <span class="prog-name">Passos totais</span>
+              <span class="prog-nums">65.700 / 70.000</span>
+            </div>
+            <div class="prog-track">
+              <div class="prog-fill" style="width: 94%; background: var(--purple);"></div>
+            </div>
+          </div>
+          <div class="prog-row">
+            <div class="prog-meta">
+              <span class="prog-name">Hidratação</span>
+              <span class="prog-nums">10,5 / 14 L</span>
+            </div>
+            <div class="prog-track">
+              <div class="prog-fill" style="width: 75%; background: var(--cyan);"></div>
+            </div>
+          </div>
+          <div class="prog-row">
+            <div class="prog-meta">
+              <span class="prog-name">Sessões de treino</span>
+              <span class="prog-nums">4 / 5</span>
+            </div>
+            <div class="prog-track">
+              <div class="prog-fill" style="width: 80%; background: var(--green);"></div>
+            </div>
+          </div>
+          <div class="prog-row">
+            <div class="prog-meta">
+              <span class="prog-name">Calorias queimadas</span>
+              <span class="prog-nums">3.200 / 4.000 kcal</span>
+            </div>
+            <div class="prog-track">
+              <div class="prog-fill" style="width: 80%; background: var(--amber);"></div>
+            </div>
+          </div>
+          <div class="prog-row">
+            <div class="prog-meta">
+              <span class="prog-name">Média de sono</span>
+              <span class="prog-nums">7,4 / 8 h</span>
+            </div>
+            <div class="prog-track">
+              <div class="prog-fill" style="width: 92%; background: var(--violet);"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ACTIVITY LOG -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Atividades recentes</div>
+          <div class="card-tag">últimas 4</div>
+        </div>
+        <div class="activity-list">
+          <div class="act-item">
+            <div class="act-icon" style="background: rgba(99,102,241,0.12);">&#127939;</div>
+            <div class="act-info">
+              <div class="act-name">Corrida matinal</div>
+              <div class="act-meta">hoje 06:30 &bull; 5,2 km &bull; 38 min</div>
+            </div>
+            <div class="act-kcal" style="color: var(--purple);">420 kcal</div>
+          </div>
+          <div class="act-item">
+            <div class="act-icon" style="background: rgba(34,211,238,0.10);">&#127947;</div>
+            <div class="act-info">
+              <div class="act-name">Musculação</div>
+              <div class="act-meta">ontem 19:00 &bull; 55 min</div>
+            </div>
+            <div class="act-kcal" style="color: var(--cyan);">310 kcal</div>
+          </div>
+          <div class="act-item">
+            <div class="act-icon" style="background: rgba(245,158,11,0.10);">&#128692;</div>
+            <div class="act-info">
+              <div class="act-name">Ciclismo</div>
+              <div class="act-meta">sex 08:00 &bull; 18 km &bull; 52 min</div>
+            </div>
+            <div class="act-kcal" style="color: var(--amber);">580 kcal</div>
+          </div>
+          <div class="act-item">
+            <div class="act-icon" style="background: rgba(74,222,128,0.10);">&#129340;</div>
+            <div class="act-info">
+              <div class="act-name">Yoga</div>
+              <div class="act-meta">qui 07:15 &bull; 40 min</div>
+            </div>
+            <div class="act-kcal" style="color: var(--green);">160 kcal</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- FOOTER -->
+    <footer>
+      <div class="footer-note">// dados simulados &mdash; conecte sua API para dados reais</div>
+      <div class="footer-links">
+        <a href="https://github.com" target="_blank">GitHub</a>
+        <a href="#">Documentação</a>
+        <a href="#">Configurações</a>
+      </div>
+    </footer>
+
+  </div><!-- /app -->
+
+  <script>
+    // ---- Dados ----
+    const dias = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+    const passos = [7200, 8900, 10200, 6800, 9100, 11400, 9247];
+    const meta = 10000;
+
+    // ---- Gráfico de Barras: Passos ----
+    new Chart(document.getElementById('stepsChart'), {
+      type: 'bar',
+      data: {
+        labels: dias,
+        datasets: [
+          {
+            label: 'Passos',
+            data: passos,
+            backgroundColor: passos.map(v => v >= meta ? '#4ade80' : '#6366f1'),
+            borderRadius: 6,
+            borderSkipped: false,
+          },
+          {
+            label: 'Meta',
+            data: Array(7).fill(meta),
+            type: 'line',
+            borderColor: 'rgba(99,102,241,0.5)',
+            borderDash: [5, 4],
+            borderWidth: 1.5,
+            pointRadius: 0,
+            fill: false,
+            tension: 0,
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: '#181b22',
+            borderColor: 'rgba(255,255,255,0.08)',
+            borderWidth: 1,
+            titleColor: '#9ca3af',
+            bodyColor: '#f0f0f0',
+            callbacks: {
+              label: ctx => '  ' + ctx.parsed.y.toLocaleString('pt-BR') + ' passos'
+            }
+          }
+        },
+        scales: {
+          x: {
+            grid: { color: 'rgba(255,255,255,0.04)', drawBorder: false },
+            ticks: { color: '#6b7280', font: { size: 11, family: "'Space Mono', monospace" } }
+          },
+          y: {
+            grid: { color: 'rgba(255,255,255,0.04)', drawBorder: false },
+            ticks: {
+              color: '#6b7280',
+              font: { size: 11, family: "'Space Mono', monospace" },
+              callback: v => (v / 1000).toFixed(0) + 'k'
+            },
+            min: 0,
+            max: 14000
+          }
+        }
+      }
+    });
+
+    // ---- Gráfico Rosca: Treinos ----
+    new Chart(document.getElementById('donutChart'), {
+      type: 'doughnut',
+      data: {
+        labels: ['Corrida', 'Musculação', 'Ciclismo', 'Yoga'],
+        datasets: [{
+          data: [38, 27, 20, 15],
+          backgroundColor: ['#6366f1', '#22d3ee', '#f59e0b', '#4ade80'],
+          borderWidth: 0,
+          hoverOffset: 8
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: '68%',
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: '#181b22',
+            borderColor: 'rgba(255,255,255,0.08)',
+            borderWidth: 1,
+            titleColor: '#9ca3af',
+            bodyColor: '#f0f0f0',
+            callbacks: {
+              label: ctx => '  ' + ctx.label + ': ' + ctx.parsed + '%'
+            }
+          }
+        }
+      }
+    });
+  </script>
+</body>
+</html>
